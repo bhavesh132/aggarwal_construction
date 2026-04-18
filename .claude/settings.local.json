@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(node -e \"require\\('./src/utils/errors'\\); require\\('./src/utils/paginate'\\); require\\('./src/utils/dbHelpers'\\); console.log\\('utils OK'\\)\")",
+      "Bash(node -e \"require\\('./src/middleware/validate'\\); require\\('./src/middleware/rbac'\\); require\\('./src/middleware/errorHandler'\\); require\\('./src/middleware/rateLimiter'\\); console.log\\('middleware OK \\(no db/redis\\)'\\)\")",
+      "Bash(node --check D:/Dev/aggarwal_construction/server/scripts/create-admin.js)",
+      "Bash(node --check D:/Dev/aggarwal_construction/server/src/seeds/01_admin_user.js)",
+      "Bash(node --check src/domains/tender-docs/tender-docs.schema.js)",
+      "Bash(node --check src/domains/tender-docs/tender-docs.service.js)",
+      "Bash(node --check src/domains/tender-docs/tender-docs.router.js)",
+      "Bash(node --check src/domains/vendors/vendors.schema.js)",
+      "Bash(node --check src/domains/vendors/vendors.service.js)",
+      "Bash(node --check src/migrations/20260412000009_vendors.js)",
+      "Bash(dir \"D:\\\\Dev\\\\aggarwal_construction\\\\frontend\" /s /b)",
+      "Bash(node -e \"const knex = require\\('knex'\\); const k = knex\\({ client: 'pg' }\\); console.log\\(typeof k.queryBuilder\\(\\).whereILike\\);\")",
+      "Bash(node -e \"const knex = require\\('knex'\\); console.log\\(knex.VERSION || require\\('./node_modules/knex/package.json'\\).version\\);\")",
+      "Bash(node -e \"const knex = require\\('knex'\\); const k = knex\\({ client: 'pg' }\\); const qb = k\\('test'\\); console.log\\('whereILike:', typeof qb.whereILike\\);\")",
+      "Bash(node:*)",
+      "Bash(npm run:*)",
+      "Bash(node_modules/.bin/svelte-check --tsconfig ./jsconfig.json)",
+      "Bash(npx vite:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "claude-flow"
+  ]
+}

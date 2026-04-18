@@ -1,0 +1,46 @@
+'use strict';
+
+const express = require('express');
+const validate = require('../../middleware/validate');
+const { requireRole } = require('../../middleware/rbac');
+const schema = require('./labourers.schema');
+const service = require('./labourers.service');
+
+const router = express.Router();
+
+router.get('/', validate(schema.listQuery, 'query'), async (req, res, next) => {
+  try {
+    const result = await service.list(req.query);
+    res.json({ success: true, ...result });
+  } catch (err) { next(err); }
+});
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const lab = await service.getById(req.params.id);
+    res.json({ success: true, data: lab });
+  } catch (err) { next(err); }
+});
+
+router.post('/', requireRole('admin', 'manager'), validate(schema.create), async (req, res, next) => {
+  try {
+    const lab = await service.create(req.body, req.user.id, req.id, req.ip);
+    res.status(201).json({ success: true, data: lab });
+  } catch (err) { next(err); }
+});
+
+router.patch('/:id', requireRole('admin', 'manager'), validate(schema.update), async (req, res, next) => {
+  try {
+    const lab = await service.update(req.params.id, req.body, req.user.id, req.id, req.ip);
+    res.json({ success: true, data: lab });
+  } catch (err) { next(err); }
+});
+
+router.delete('/:id', requireRole('admin'), async (req, res, next) => {
+  try {
+    await service.remove(req.params.id, req.user.id, req.id, req.ip);
+    res.json({ success: true, data: { message: 'Labourer deleted' } });
+  } catch (err) { next(err); }
+});
+
+module.exports = router;
