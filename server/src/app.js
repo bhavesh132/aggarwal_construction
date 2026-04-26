@@ -29,6 +29,8 @@ const employeesRouter = require('./domains/employees/employees.router');
 const labourersRouter = require('./domains/labourers/labourers.router');
 const attendanceRouter = require('./domains/attendance/attendance.router');
 const insightsRouter = require('./domains/insights/insights.router');
+const stockRouter = require('./domains/stock/stock.router');
+const hardwareRouter = require('./domains/hardware/hardware.router');
 
 const app = express();
 
@@ -69,6 +71,8 @@ app.use('/api/v1/employees', employeesRouter);
 app.use('/api/v1/labourers', labourersRouter);
 app.use('/api/v1/attendance', attendanceRouter);
 app.use('/api/v1/insights', insightsRouter);
+app.use('/api/v1/stock', stockRouter);
+app.use('/api/v1/hardware', hardwareRouter);
 
 // ── 404 handler ───────────────────────────────────────────────
 app.use((_req, res) => {

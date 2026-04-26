@@ -28,6 +28,13 @@
   import LabourersNewPage from './routes/(app)/labourers/new/+page.svelte';
   import LabouerDetailPage from './routes/(app)/labourers/[id]/+page.svelte';
   import AttendancePage from './routes/(app)/attendance/+page.svelte';
+  import StockPage from './routes/(app)/stock/+page.svelte';
+  import StockTransactionsPage from './routes/(app)/stock/transactions/+page.svelte';
+  import StockDetailPage from './routes/(app)/stock/[id]/+page.svelte';
+  import HardwarePage from './routes/(app)/hardware/+page.svelte';
+  import HardwareDetailPage from './routes/(app)/hardware/[id]/+page.svelte';
+  import InsightsPage from './routes/(app)/insights/+page.svelte';
+  import AuditPage from './routes/(app)/audit/+page.svelte';
 
   const routes = [
     { pattern: '/',                  component: RootPage,           isProtected: false },
@@ -57,6 +64,13 @@
     { pattern: '/labourers/new',     component: LabourersNewPage,   isProtected: true  },
     { pattern: '/labourers/:id',     component: LabouerDetailPage,  isProtected: true  },
     { pattern: '/attendance',        component: AttendancePage,     isProtected: true  },
+    { pattern: '/stock',             component: StockPage,             isProtected: true  },
+    { pattern: '/stock/transactions',component: StockTransactionsPage, isProtected: true  },
+    { pattern: '/stock/:id',         component: StockDetailPage,       isProtected: true  },
+    { pattern: '/hardware',          component: HardwarePage,          isProtected: true  },
+    { pattern: '/hardware/:id',      component: HardwareDetailPage,    isProtected: true  },
+    { pattern: '/insights',          component: InsightsPage,          isProtected: true  },
+    { pattern: '/audit',             component: AuditPage,             isProtected: true  },
   ];
 
   function matchPath(pattern, pathname) {

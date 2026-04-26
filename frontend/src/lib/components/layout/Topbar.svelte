@@ -14,6 +14,10 @@
     '/employees':    { title: 'Employees',       crumb: 'People' },
     '/labourers':    { title: 'Labourers',       crumb: 'People' },
     '/attendance':   { title: 'Attendance',      crumb: 'People' },
+    '/stock':        { title: 'Stock',            crumb: 'Inventory' },
+    '/hardware':     { title: 'Hardware',         crumb: 'Inventory' },
+    '/insights':     { title: 'Insights',         crumb: 'Analytics' },
+    '/audit':        { title: 'Audit Log',        crumb: 'Analytics' },
     '/company':      { title: 'Company Profile', crumb: 'Settings' },
     '/users':        { title: 'Users',           crumb: 'Settings' },
   };
