@@ -12,6 +12,7 @@
   import Card from '$lib/components/ui/Card.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+  import FileUpload from '$lib/components/ui/FileUpload.svelte';
 
   const EMPLOYMENT_OPTIONS = [
     { value: 'full_time', label: 'Full Time' },
@@ -123,6 +124,19 @@
   }
 
   const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function onEmpDocUploaded(docType, data) {
+    const fieldMap = {
+      photo: 'photo_drive_file_id',
+      aadhar: 'aadhar_drive_file_id',
+      pan: 'pan_drive_file_id',
+      appointment_letter: 'appointment_letter_drive_file_id',
+    };
+    const field = fieldMap[docType];
+    if (field && data) {
+      employee = { ...employee, [field]: data[field] || data.drive_file_id };
+    }
+  }
 </script>
 
 {#if loading}
@@ -301,6 +315,38 @@
               </dl>
             </Card>
           {/if}
+
+          <!-- Documents -->
+          <Card title="Documents" class="col-span-3">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+              <FileUpload
+                label="Photo"
+                viewLink={employee?.photo_drive_file_id ? `https://drive.google.com/file/d/${employee.photo_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/employees/${id}/upload?doc_type=photo`}
+                accept=".jpg,.jpeg,.png,.webp"
+                onuploaded={(data) => onEmpDocUploaded('photo', data)}
+              />
+              <FileUpload
+                label="Aadhar Card"
+                viewLink={employee?.aadhar_drive_file_id ? `https://drive.google.com/file/d/${employee.aadhar_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/employees/${id}/upload?doc_type=aadhar`}
+                onuploaded={(data) => onEmpDocUploaded('aadhar', data)}
+              />
+              <FileUpload
+                label="PAN Card"
+                viewLink={employee?.pan_drive_file_id ? `https://drive.google.com/file/d/${employee.pan_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/employees/${id}/upload?doc_type=pan`}
+                onuploaded={(data) => onEmpDocUploaded('pan', data)}
+              />
+              <FileUpload
+                label="Appointment Letter"
+                viewLink={employee?.appointment_letter_drive_file_id ? `https://drive.google.com/file/d/${employee.appointment_letter_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/employees/${id}/upload?doc_type=appointment_letter`}
+                onuploaded={(data) => onEmpDocUploaded('appointment_letter', data)}
+              />
+            </div>
+          </Card>
+
           <p class="col-span-3 text-xs text-gray-400">Added {formatDate(employee.created_at)} · Updated {formatDate(employee.updated_at)}</p>
         </div>
       {/if}
@@ -370,7 +416,7 @@
   <ConfirmDialog
     bind:open={confirmDelete}
     title="Delete Employee"
-    message="Delete {employee.full_name}? This cannot be undone."
+    message="Delete {employee.full_name}? All related notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete Employee"
     variant="danger"
     onconfirm={handleDelete}

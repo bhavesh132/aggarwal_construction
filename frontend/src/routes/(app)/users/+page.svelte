@@ -92,7 +92,9 @@
       }
       showModal = false;
     } catch (err) {
-      if (err?.error?.fields) modalErrors = err.error.fields;
+      if (err?.error?.details) {
+        err.error.details.forEach((d) => { modalErrors[d.field] = d.message; });
+      }
       toast.error(err?.error?.message || 'Failed to save user');
     } finally {
       modalSaving = false;
@@ -100,11 +102,15 @@
   }
 
   async function handleDelete() {
-    await api.delete(`/users/${confirmDelete.id}`);
-    users = users.filter(u => u.id !== confirmDelete.id);
-    total--;
-    toast.success('User deleted');
-    confirmDelete = null;
+    try {
+      await api.delete(`/users/${confirmDelete.id}`);
+      users = users.filter(u => u.id !== confirmDelete.id);
+      total--;
+      toast.success('User deleted');
+      confirmDelete = null;
+    } catch (err) {
+      toast.error(err?.error?.message || 'Failed to delete user');
+    }
   }
 
   async function toggleActive(u) {
@@ -191,7 +197,8 @@
               {#if isAdmin}
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-3">
-                    <button onclick={() => openModal(u)} class="text-xs text-amber-600 hover:text-amber-800 font-medium">Edit</button>
+                    <a href="/users/{u.id}" class="text-xs text-blue-600 hover:text-blue-800 font-medium">View</a>
+                  <button onclick={() => openModal(u)} class="text-xs text-amber-600 hover:text-amber-800 font-medium">Edit</button>
                     <button onclick={() => toggleActive(u)} class="text-xs text-gray-500 hover:text-gray-700">
                       {u.is_active ? 'Deactivate' : 'Activate'}
                     </button>

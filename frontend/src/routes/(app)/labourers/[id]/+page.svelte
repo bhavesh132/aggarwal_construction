@@ -12,6 +12,7 @@
   import Card from '$lib/components/ui/Card.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+  import FileUpload from '$lib/components/ui/FileUpload.svelte';
 
   const SKILL_OPTIONS = [
     { value: 'mason', label: 'Mason' }, { value: 'carpenter', label: 'Carpenter' },
@@ -123,6 +124,17 @@
   }
 
   const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function onLabourerDocUploaded(docType, data) {
+    const fieldMap = {
+      photo: 'photo_drive_file_id',
+      aadhar: 'aadhar_drive_file_id',
+    };
+    const field = fieldMap[docType];
+    if (field && data) {
+      labourer = { ...labourer, [field]: data[field] || data.drive_file_id };
+    }
+  }
 </script>
 
 {#if loading}
@@ -263,6 +275,25 @@
               <div><dt class="text-gray-400 text-xs uppercase tracking-wide">Relation</dt><dd class="mt-0.5">{labourer.emergency_contact_relation || '—'}</dd></div>
             </dl>
           </Card>
+          <!-- Documents -->
+          <Card title="Documents" class="col-span-3">
+            <div class="grid grid-cols-2 gap-6 max-w-md">
+              <FileUpload
+                label="Photo"
+                viewLink={labourer?.photo_drive_file_id ? `https://drive.google.com/file/d/${labourer.photo_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/labourers/${id}/upload?doc_type=photo`}
+                accept=".jpg,.jpeg,.png,.webp"
+                onuploaded={(data) => onLabourerDocUploaded('photo', data)}
+              />
+              <FileUpload
+                label="Aadhar Card"
+                viewLink={labourer?.aadhar_drive_file_id ? `https://drive.google.com/file/d/${labourer.aadhar_drive_file_id}/view` : null}
+                uploadUrl={`/api/v1/labourers/${id}/upload?doc_type=aadhar`}
+                onuploaded={(data) => onLabourerDocUploaded('aadhar', data)}
+              />
+            </div>
+          </Card>
+
           <p class="col-span-3 text-xs text-gray-400">Added {formatDate(labourer.created_at)} · Updated {formatDate(labourer.updated_at)}</p>
         </div>
       {/if}
@@ -351,7 +382,7 @@
   <ConfirmDialog
     bind:open={confirmDelete}
     title="Delete Labourer"
-    message="Delete {labourer.full_name}? This cannot be undone."
+    message="Delete {labourer.full_name}? All related notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete Labourer"
     variant="danger"
     onconfirm={handleDelete}

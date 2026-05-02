@@ -21,6 +21,7 @@
   import InvoiceDetailPage from './routes/(app)/invoices/[id]/+page.svelte';
   import CompanyPage from './routes/(app)/company/+page.svelte';
   import UsersPage from './routes/(app)/users/+page.svelte';
+  import UserDetailPage from './routes/(app)/users/[id]/+page.svelte';
   import EmployeesPage from './routes/(app)/employees/+page.svelte';
   import EmployeesNewPage from './routes/(app)/employees/new/+page.svelte';
   import EmployeeDetailPage from './routes/(app)/employees/[id]/+page.svelte';
@@ -29,9 +30,11 @@
   import LabouerDetailPage from './routes/(app)/labourers/[id]/+page.svelte';
   import AttendancePage from './routes/(app)/attendance/+page.svelte';
   import StockPage from './routes/(app)/stock/+page.svelte';
+  import StockNewPage from './routes/(app)/stock/new/+page.svelte';
   import StockTransactionsPage from './routes/(app)/stock/transactions/+page.svelte';
   import StockDetailPage from './routes/(app)/stock/[id]/+page.svelte';
   import HardwarePage from './routes/(app)/hardware/+page.svelte';
+  import HardwareNewPage from './routes/(app)/hardware/new/+page.svelte';
   import HardwareDetailPage from './routes/(app)/hardware/[id]/+page.svelte';
   import InsightsPage from './routes/(app)/insights/+page.svelte';
   import AuditPage from './routes/(app)/audit/+page.svelte';
@@ -57,6 +60,7 @@
     { pattern: '/invoices/:id',      component: InvoiceDetailPage,  isProtected: true  },
     { pattern: '/company',           component: CompanyPage,        isProtected: true  },
     { pattern: '/users',             component: UsersPage,          isProtected: true  },
+    { pattern: '/users/:id',         component: UserDetailPage,     isProtected: true  },
     { pattern: '/employees',         component: EmployeesPage,      isProtected: true  },
     { pattern: '/employees/new',     component: EmployeesNewPage,   isProtected: true  },
     { pattern: '/employees/:id',     component: EmployeeDetailPage, isProtected: true  },
@@ -65,9 +69,11 @@
     { pattern: '/labourers/:id',     component: LabouerDetailPage,  isProtected: true  },
     { pattern: '/attendance',        component: AttendancePage,     isProtected: true  },
     { pattern: '/stock',             component: StockPage,             isProtected: true  },
+    { pattern: '/stock/new',         component: StockNewPage,          isProtected: true  },
     { pattern: '/stock/transactions',component: StockTransactionsPage, isProtected: true  },
     { pattern: '/stock/:id',         component: StockDetailPage,       isProtected: true  },
     { pattern: '/hardware',          component: HardwarePage,          isProtected: true  },
+    { pattern: '/hardware/new',      component: HardwareNewPage,       isProtected: true  },
     { pattern: '/hardware/:id',      component: HardwareDetailPage,    isProtected: true  },
     { pattern: '/insights',          component: InsightsPage,          isProtected: true  },
     { pattern: '/audit',             component: AuditPage,             isProtected: true  },

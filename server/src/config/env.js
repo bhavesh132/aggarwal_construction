@@ -85,19 +85,12 @@ const env = {
     authMax: parseInt(optional_env("AUTH_RATE_LIMIT_MAX", "10")),
   },
 
-  gdrive: {
-    serviceAccountJson: optional_env("GOOGLE_SERVICE_ACCOUNT_JSON"),
-    folders: {
-      root: optional_env("GDRIVE_ROOT_FOLDER_ID"),
-      tenders: optional_env("GDRIVE_TENDERS_FOLDER_ID"),
-      bills: optional_env("GDRIVE_BILLS_FOLDER_ID"),
-      invoices: optional_env("GDRIVE_INVOICES_FOLDER_ID"),
-      workOrders: optional_env("GDRIVE_WORKORDERS_FOLDER_ID"),
-      employees: optional_env("GDRIVE_EMPLOYEES_FOLDER_ID"),
-      wageLabours: optional_env("GDRIVE_WAGELABOURS_FOLDER_ID"),
-      hardware: optional_env("GDRIVE_HARDWARE_FOLDER_ID"),
-      company: optional_env("GDRIVE_COMPANY_FOLDER_ID"),
-    },
+  r2: {
+    accountId:       optional_env("R2_ACCOUNT_ID"),
+    accessKeyId:     optional_env("R2_ACCESS_KEY_ID"),
+    secretAccessKey: optional_env("R2_SECRET_ACCESS_KEY"),
+    bucket:          optional_env("R2_BUCKET_NAME"),
+    publicUrl:       optional_env("R2_PUBLIC_URL"), // e.g. https://pub-abc123.r2.dev
   },
 };
 

@@ -19,7 +19,20 @@
       "Bash(node:*)",
       "Bash(npm run:*)",
       "Bash(node_modules/.bin/svelte-check --tsconfig ./jsconfig.json)",
-      "Bash(npx vite:*)"
+      "Bash(npx vite:*)",
+      "Bash(pm2 logs *)",
+      "Bash(journalctl -u aggarwal-server --no-pager -n 50)",
+      "Bash(pm2 list *)",
+      "Bash(docker compose *)",
+      "Bash(docker-compose ps *)",
+      "Bash(curl -s http://localhost:3000/health)",
+      "Bash(curl -s http://localhost:80/health)",
+      "Bash(curl -s http://localhost:5173/health)",
+      "Bash(grep -n 'onMount\\\\|const id\\\\|let id\\\\|$effect\\\\|load\\\\b' '/home/firmhaven/Dev/aggarwal-constructions/frontend/src/routes/\\(app\\)/labourers/[id]/+page.svelte')",
+      "Bash(grep -n 'onMount\\\\|$effect\\\\|load\\(\\)' '/home/firmhaven/Dev/aggarwal-constructions/frontend/src/routes/\\(app\\)/tenders/[id]/+page.svelte')",
+      "Bash(grep -n 'canMarkPaid\\\\|canApprove\\\\|canDelete\\\\|derived\\\\|$derived' '/home/firmhaven/Dev/aggarwal-constructions/frontend/src/routes/\\(app\\)/bills/[id]/+page.svelte')",
+      "Bash(git -C /home/firmhaven/Dev/aggarwal-constructions diff --stat HEAD)",
+      "Bash(git -C /home/firmhaven/Dev/aggarwal-constructions diff HEAD -- server/src/domains/users/users.service.js)"
     ]
   },
   "enableAllProjectMcpServers": true,

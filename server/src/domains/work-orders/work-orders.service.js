@@ -3,9 +3,11 @@
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
 const numGen = require('../../services/numberGen');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
 const { parsePagination, paginationMeta } = require('../../utils/paginate');
-const { notFound } = require('../../utils/errors');
+const { notFound, badRequest } = require('../../utils/errors');
 
 async function list(query) {
   const { page, limit, offset } = parsePagination(query);
@@ -95,8 +97,13 @@ async function update(id, payload, actorId, requestId, ip) {
 
 async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
+  const now = db.fn.now();
 
   return db.transaction(async (trx) => {
+    await trx('bills').where({ work_order_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+    await trx('invoices').where({ work_order_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+    await trx('notes').where({ entity_type: 'work_order', entity_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+
     await softDelete(trx, 'work_orders', id);
     await audit.log(trx, {
       table_name: 'work_orders', record_id: id, action: 'SOFT_DELETE',
@@ -129,4 +136,31 @@ async function getSummary(id) {
   return financials;
 }
 
-module.exports = { list, getById, create, update, remove, getSummary };
+async function attachFile(id, file, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  if (existing.wo_drive_file_id) await storage.deleteFile(existing.wo_drive_file_id);
+
+  const key = storage.buildKey('work-orders', `${existing.wo_number}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('work_orders')
+      .where({ id })
+      .update({ wo_drive_file_id: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'work_orders', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { wo_drive_file_id: existing.wo_drive_file_id },
+      new_values: { wo_drive_file_id: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, getSummary, attachFile };

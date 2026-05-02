@@ -2,8 +2,10 @@
 
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
-const { notFound } = require('../../utils/errors');
+const { notFound, badRequest } = require('../../utils/errors');
 
 // ── Company Profile ───────────────────────────────────────────
 
@@ -120,8 +122,42 @@ async function getExpiringRegistrations(days = 30) {
     .orderBy('valid_to', 'asc');
 }
 
+const COMPANY_DOC_FIELDS = {
+  logo: 'logo_drive_file_id',
+  seal: 'seal_drive_file_id',
+};
+
+async function attachProfileFile(file, docType, actorId, requestId, ip) {
+  const fieldName = COMPANY_DOC_FIELDS[docType];
+  if (!fieldName) throw badRequest(`Invalid doc_type. Allowed: ${Object.keys(COMPANY_DOC_FIELDS).join(', ')}`);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  const existing = await getProfile();
+  if (existing[fieldName]) await storage.deleteFile(existing[fieldName]);
+
+  const key = storage.buildKey('company', `${docType}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('company_profile')
+      .where({ id: existing.id })
+      .update({ [fieldName]: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'company_profile', record_id: existing.id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { [fieldName]: existing[fieldName] },
+      new_values: { [fieldName]: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
 module.exports = {
-  getProfile, updateProfile,
+  getProfile, updateProfile, attachProfileFile,
   listRegistrations, getRegistration, createRegistration,
   updateRegistration, deleteRegistration, getExpiringRegistrations,
 };

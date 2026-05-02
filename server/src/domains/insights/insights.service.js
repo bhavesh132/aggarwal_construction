@@ -329,6 +329,14 @@ async function getUsersInsights() {
   return data;
 }
 
+async function invalidateFinanceCache() {
+  try {
+    const keys = await redis.keys('insights:finance:*');
+    if (keys.length) await redis.del(...keys);
+    await redis.del('insights:dashboard:kpis');
+  } catch { /* non-fatal */ }
+}
+
 module.exports = {
   getDashboardKpis,
   getTenderPipeline,
@@ -337,4 +345,5 @@ module.exports = {
   getFinanceInsights,
   getAttendanceInsights,
   getUsersInsights,
+  invalidateFinanceCache,
 };

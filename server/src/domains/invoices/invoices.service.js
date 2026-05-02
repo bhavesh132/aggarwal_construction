@@ -3,9 +3,12 @@
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
 const numGen = require('../../services/numberGen');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
 const { parsePagination, paginationMeta } = require('../../utils/paginate');
 const { notFound, badRequest } = require('../../utils/errors');
+const { invalidateFinanceCache } = require('../insights/insights.service');
 
 async function list(query) {
   const { page, limit, offset } = parsePagination(query);
@@ -68,6 +71,7 @@ async function create(payload, actorId, requestId, ip) {
       changed_by: actorId, new_values: invoice, request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return invoice;
   });
 }
@@ -87,6 +91,7 @@ async function update(id, payload, actorId, requestId, ip) {
       request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return updated;
   });
 }
@@ -120,15 +125,20 @@ async function recordPayment(id, payload, actorId, requestId, ip) {
       request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return updated;
   });
 }
 
 async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
-  if (existing.status === 'paid') throw badRequest('Cannot delete a paid invoice');
 
   return db.transaction(async (trx) => {
+    await trx('notes')
+      .where({ entity_type: 'invoice', entity_id: id })
+      .whereNull('deleted_at')
+      .update({ deleted_at: trx.fn.now(), updated_at: trx.fn.now() });
+
     await softDelete(trx, 'invoices', id);
     await audit.log(trx, {
       table_name: 'invoices', record_id: id, action: 'SOFT_DELETE',
@@ -136,7 +146,36 @@ async function remove(id, actorId, requestId, ip) {
       old_values: { id, invoice_number: existing.invoice_number, status: existing.status },
       request_id: requestId, ip_address: ip,
     });
+
+    await invalidateFinanceCache();
   });
 }
 
-module.exports = { list, getById, create, update, recordPayment, remove };
+async function attachFile(id, file, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  if (existing.drive_file_id) await storage.deleteFile(existing.drive_file_id);
+
+  const key = storage.buildKey('invoices', `${existing.invoice_number}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('invoices')
+      .where({ id })
+      .update({ drive_file_id: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'invoices', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { drive_file_id: existing.drive_file_id },
+      new_values: { drive_file_id: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, recordPayment, remove, attachFile };

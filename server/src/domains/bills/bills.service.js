@@ -3,9 +3,12 @@
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
 const numGen = require('../../services/numberGen');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
 const { parsePagination, paginationMeta } = require('../../utils/paginate');
 const { notFound, conflict, badRequest } = require('../../utils/errors');
+const { invalidateFinanceCache } = require('../insights/insights.service');
 
 async function list(query) {
   const { page, limit, offset } = parsePagination(query);
@@ -63,6 +66,11 @@ async function getById(id) {
 }
 
 async function create(payload, actorId, requestId, ip) {
+  if (payload.vendor_id && !payload.vendor_name) {
+    const vendor = await db('vendors').where({ id: payload.vendor_id }).whereNull('deleted_at').first();
+    if (vendor) payload.vendor_name = vendor.name;
+  }
+
   return db.transaction(async (trx) => {
     const bill_number = await numGen.next('BILL', trx);
     const [bill] = await trx('bills')
@@ -74,6 +82,7 @@ async function create(payload, actorId, requestId, ip) {
       changed_by: actorId, new_values: bill, request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return bill;
   });
 }
@@ -94,6 +103,7 @@ async function update(id, payload, actorId, requestId, ip) {
       request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return updated;
   });
 }
@@ -132,7 +142,7 @@ async function markPaid(id, payload, actorId, requestId, ip) {
       payment_date: payload.payment_date,
       payment_mode: payload.payment_mode,
       payment_reference: payload.payment_reference || null,
-      payment_bank_name: payload.payment_bank_name || null,
+      payment_bank_name: payload.bank_name || null,
       updated_at: db.fn.now(),
     };
 
@@ -146,15 +156,20 @@ async function markPaid(id, payload, actorId, requestId, ip) {
       request_id: requestId, ip_address: ip,
     });
 
+    await invalidateFinanceCache();
     return updated;
   });
 }
 
 async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
-  if (existing.status === 'paid') throw badRequest('Cannot delete a paid bill');
 
   return db.transaction(async (trx) => {
+    await trx('notes')
+      .where({ entity_type: 'bill', entity_id: id })
+      .whereNull('deleted_at')
+      .update({ deleted_at: trx.fn.now(), updated_at: trx.fn.now() });
+
     await softDelete(trx, 'bills', id);
     await audit.log(trx, {
       table_name: 'bills', record_id: id, action: 'SOFT_DELETE',
@@ -162,7 +177,36 @@ async function remove(id, actorId, requestId, ip) {
       old_values: { id, bill_number: existing.bill_number, status: existing.status },
       request_id: requestId, ip_address: ip,
     });
+
+    await invalidateFinanceCache();
   });
 }
 
-module.exports = { list, getById, create, update, approve, markPaid, remove };
+async function attachFile(id, file, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  if (existing.drive_file_id) await storage.deleteFile(existing.drive_file_id);
+
+  const key = storage.buildKey('bills', `${existing.bill_number}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('bills')
+      .where({ id })
+      .update({ drive_file_id: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'bills', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { drive_file_id: existing.drive_file_id },
+      new_values: { drive_file_id: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, approve, markPaid, remove, attachFile };

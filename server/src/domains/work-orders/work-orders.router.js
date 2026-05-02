@@ -5,6 +5,7 @@ const validate = require('../../middleware/validate');
 const { requireRole } = require('../../middleware/rbac');
 const schema = require('./work-orders.schema');
 const service = require('./work-orders.service');
+const upload = require('../../middleware/upload');
 
 const router = express.Router();
 
@@ -44,6 +45,15 @@ router.post('/', requireRole('admin', 'manager'), validate(schema.create), async
 router.patch('/:id', requireRole('admin', 'manager', 'engineer'), validate(schema.update), async (req, res, next) => {
   try {
     const data = await service.update(req.params.id, req.body, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
+// POST /api/v1/work-orders/:id/upload
+router.post('/:id/upload', requireRole('admin', 'manager'), upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return next(require('../../utils/errors').badRequest('No file uploaded'));
+    const data = await service.attachFile(req.params.id, req.file, req.user.id, req.id, req.ip);
     res.json({ success: true, data });
   } catch (err) { next(err); }
 });

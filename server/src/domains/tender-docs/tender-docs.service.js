@@ -2,7 +2,9 @@
 
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
-const { notFound } = require('../../utils/errors');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
+const { notFound, badRequest } = require('../../utils/errors');
 
 async function list(tenderId) {
   return db('tender_documents')
@@ -59,4 +61,33 @@ async function remove(id, actorId, requestId, ip) {
   });
 }
 
-module.exports = { list, getById, create, update, remove };
+async function uploadDocument(tenderId, file, body, actorId, requestId, ip) {
+  if (!body.document_type) throw badRequest('document_type is required');
+  if (!body.document_name) throw badRequest('document_name is required');
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  const key = storage.buildKey(`tenders/${tenderId}`, file.originalname);
+  const { url, size } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  const [doc] = await db('tender_documents')
+    .insert({
+      tender_id: tenderId,
+      document_type: body.document_type,
+      document_name: body.document_name,
+      drive_file_id: key,
+      drive_view_link: url,
+      file_size_bytes: size,
+      notes: body.notes || null,
+      uploaded_by: actorId,
+    })
+    .returning('*');
+
+  await audit.log(db, {
+    table_name: 'tender_documents', record_id: doc.id, action: 'INSERT',
+    changed_by: actorId, new_values: doc, request_id: requestId, ip_address: ip,
+  });
+
+  return doc;
+}
+
+module.exports = { list, getById, create, update, remove, uploadDocument };

@@ -143,7 +143,11 @@
           class="col-span-2"
           onchange={onVendorChange}
         />
-        <Input id="vendor_name" label="Vendor Name" bind:value={form.vendor_name} required error={errors.vendor_name} class="col-span-2" placeholder="Or type manually" />
+        <Input id="vendor_name" label="Vendor Name" bind:value={form.vendor_name}
+          required={!form.vendor_id}
+          readonly={!!form.vendor_id}
+          hint={form.vendor_id ? 'Auto-filled from selected vendor' : ''}
+          error={errors.vendor_name} class="col-span-2" placeholder="Or type manually" />
         <Input id="vendor_gstin" label="Vendor GSTIN" bind:value={form.vendor_gstin} />
         <Input id="vendor_invoice_number" label="Vendor Invoice #" bind:value={form.vendor_invoice_number} />
       </div>

@@ -78,6 +78,11 @@ async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
 
   return db.transaction(async (trx) => {
+    await trx('notes')
+      .where({ entity_type: 'vendor', entity_id: id })
+      .whereNull('deleted_at')
+      .update({ deleted_at: trx.fn.now(), updated_at: trx.fn.now() });
+
     await softDelete(trx, 'vendors', id);
     await audit.log(trx, {
       table_name: 'vendors', record_id: id, action: 'SOFT_DELETE',

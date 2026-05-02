@@ -149,8 +149,26 @@ async function update(id, payload, actorId, requestId, ip) {
 
 async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
+  const now = db.fn.now();
 
   return db.transaction(async (trx) => {
+    // Cascade to work orders
+    const workOrders = await trx('work_orders').where({ tender_id: id }).whereNull('deleted_at').select('id');
+    const woIds = workOrders.map((wo) => wo.id);
+
+    if (woIds.length) {
+      await trx('bills').whereIn('work_order_id', woIds).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+      await trx('invoices').whereIn('work_order_id', woIds).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+      await trx('notes').whereIn('entity_id', woIds).where('entity_type', 'work_order').whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+      await trx('work_orders').whereIn('id', woIds).update({ deleted_at: now, updated_at: now });
+    }
+
+    // Cascade bills/invoices/notes directly under this tender
+    await trx('bills').where({ tender_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+    await trx('invoices').where({ tender_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+    await trx('tender_documents').where({ tender_id: id }).update({ deleted_at: now });
+    await trx('notes').where({ entity_type: 'tender', entity_id: id }).whereNull('deleted_at').update({ deleted_at: now, updated_at: now });
+
     await softDelete(trx, "tenders", id);
     await audit.log(trx, {
       table_name: "tenders",

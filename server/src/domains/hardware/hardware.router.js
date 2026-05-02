@@ -5,6 +5,7 @@ const validate = require('../../middleware/validate');
 const { requireRole } = require('../../middleware/rbac');
 const schema = require('./hardware.schema');
 const service = require('./hardware.service');
+const upload = require('../../middleware/upload');
 
 const router = express.Router();
 
@@ -60,6 +61,15 @@ router.post('/:id/assign', requireRole('admin', 'manager', 'engineer'), validate
 router.post('/:id/return', requireRole('admin', 'manager', 'engineer'), validate(schema.returnTool), async (req, res, next) => {
   try {
     const data = await service.returnTool(req.params.id, req.body, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
+// POST /api/v1/hardware/:id/upload
+router.post('/:id/upload', requireRole('admin', 'manager', 'engineer'), upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return next(require('../../utils/errors').badRequest('No file uploaded'));
+    const data = await service.attachFile(req.params.id, req.file, req.user.id, req.id, req.ip);
     res.json({ success: true, data });
   } catch (err) { next(err); }
 });

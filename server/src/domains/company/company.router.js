@@ -5,6 +5,7 @@ const validate = require('../../middleware/validate');
 const { requireRole } = require('../../middleware/rbac');
 const schema = require('./company.schema');
 const service = require('./company.service');
+const upload = require('../../middleware/upload');
 
 const router = express.Router();
 
@@ -23,6 +24,15 @@ router.patch('/profile', requireRole('admin'), validate(schema.profileUpdate), a
   try {
     const profile = await service.updateProfile(req.body, req.user.id, req.id, req.ip);
     res.json({ success: true, data: profile });
+  } catch (err) { next(err); }
+});
+
+// POST /api/v1/company/profile/upload?doc_type=logo|seal
+router.post('/profile/upload', requireRole('admin'), upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return next(require('../../utils/errors').badRequest('No file uploaded'));
+    const data = await service.attachProfileFile(req.file, req.query.doc_type, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
   } catch (err) { next(err); }
 });
 

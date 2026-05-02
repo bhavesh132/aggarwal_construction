@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import api from '$lib/api.js';
@@ -57,7 +56,7 @@
     }
   }
 
-  onMount(loadVendor);
+  $effect(() => { if (id) loadVendor(); });
 
   async function handleSave(e) {
     e.preventDefault();
@@ -275,7 +274,7 @@
   <ConfirmDialog
     bind:open={confirmDelete}
     title="Delete Vendor"
-    message="Are you sure you want to delete {vendor.name}? This action cannot be undone."
+    message="Delete {vendor.name}? All related notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete Vendor"
     variant="danger"
     onconfirm={handleDelete}

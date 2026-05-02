@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { page as pageStore } from '$app/stores';
   import { goto } from '$app/navigation';
   import api from '$lib/api.js';
@@ -84,9 +83,11 @@
     }
   }
 
-  onMount(() => {
-    loadItem();
-    loadTransactions();
+  $effect(() => {
+    if (id) {
+      loadItem();
+      loadTransactions();
+    }
   });
 
   function onTxPageChange(p) { txPage = p; loadTransactions(); }
@@ -131,8 +132,17 @@
         <h2 class="text-xl font-bold text-gray-900">{item.name}</h2>
         <p class="text-sm text-gray-500 font-mono">{item.item_code}</p>
       </div>
-      <div class="ml-auto">
+      <div class="ml-auto flex items-center gap-2">
         <Badge variant={item.is_active ? 'success' : 'neutral'} value={item.is_active ? 'Active' : 'Inactive'} />
+        <button
+          onclick={() => { activeTab = 'transactions'; showTxModal = true; }}
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg transition-colors"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Add Transaction
+        </button>
       </div>
     </div>
 
@@ -290,8 +300,7 @@
     {/if}
   </div>
 
-  {#if showTxModal}
-    <Modal title="Add Stock Transaction" onclose={() => showTxModal = false}>
+  <Modal bind:open={showTxModal} title="Add Stock Transaction">
       <form onsubmit={(e) => { e.preventDefault(); submitTransaction(); }} class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Transaction Type</label>
@@ -340,5 +349,4 @@
         </div>
       </form>
     </Modal>
-  {/if}
 {/if}

@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import api from '$lib/api.js';
@@ -18,6 +17,7 @@
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
   import NoteThread from '$lib/components/NoteThread.svelte';
+  import FileUpload from '$lib/components/ui/FileUpload.svelte';
 
   const STATUS_OPTIONS = [
     { value: 'draft', label: 'Draft' }, { value: 'in_progress', label: 'In Progress' },
@@ -86,12 +86,13 @@
     if (['bills','invoices'].includes(tab)) loadTab(tab);
   }
 
-  onMount(async () => {
-    await load();
-    try {
-      const r = await api.get('/users', { params: { limit: 100, is_active: true } });
-      users = (r.data || []).map(u => ({ value: u.id, label: `${u.full_name} (${u.role})` }));
-    } catch {}
+  $effect(() => {
+    if (id) {
+      load();
+      api.get('/users', { params: { limit: 100, is_active: true } })
+        .then(r => { users = (r.data || []).map(u => ({ value: u.id, label: `${u.full_name} (${u.role})` })); })
+        .catch(() => {});
+    }
   });
 
   async function handleSave(e) {
@@ -125,9 +126,17 @@
   }
 
   async function handleDelete() {
-    await api.delete(`/work-orders/${id}`);
-    toast.success('Work order deleted');
-    goto('/work-orders');
+    try {
+      await api.delete(`/work-orders/${id}`);
+      toast.success('Work order deleted');
+      goto('/work-orders');
+    } catch (err) {
+      toast.error(err?.error?.message || 'Failed to delete work order');
+    }
+  }
+
+  function onWoFileUploaded(data) {
+    wo = { ...wo, wo_drive_file_id: data.wo_drive_file_id, drive_file_id: data.drive_file_id };
   }
 </script>
 
@@ -278,6 +287,16 @@
               <p class="text-sm text-gray-700 whitespace-pre-wrap">{wo.scope_of_work}</p>
             </Card>
           {/if}
+          <!-- Document upload -->
+          <Card title="Document" class="col-span-3">
+            <FileUpload
+              label="Work Order Document"
+              viewLink={wo?.wo_drive_file_id ? `https://drive.google.com/file/d/${wo.wo_drive_file_id}/view` : (wo?.drive_file_id ? `https://drive.google.com/file/d/${wo.drive_file_id}/view` : null)}
+              uploadUrl={`/api/v1/work-orders/${id}/upload`}
+              onuploaded={onWoFileUploaded}
+            />
+          </Card>
+
           <p class="col-span-3 text-xs text-gray-400">Created {formatDate(wo.created_at)} by {wo.created_by_name || '—'}</p>
         </div>
       {/if}
@@ -348,7 +367,7 @@
   <ConfirmDialog
     bind:open={confirmDelete}
     title="Delete Work Order"
-    message="Are you sure you want to delete this work order? This action cannot be undone."
+    message="Delete this work order? All related bills, invoices, and notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete Work Order"
     variant="danger"
     onconfirm={handleDelete}

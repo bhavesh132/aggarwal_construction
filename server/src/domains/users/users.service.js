@@ -21,7 +21,7 @@ const SAFE_COLUMNS = [
 async function list(query) {
   const { page, limit, offset } = parsePagination(query);
 
-  let qb = withActive(db('users'));
+  let qb = withActive(db('users'), 'users');
 
   if (query.role) qb = qb.where({ role: query.role });
   if (query.is_active !== undefined) qb = qb.where({ is_active: query.is_active });
@@ -36,7 +36,8 @@ async function list(query) {
   const [{ count }] = await qb.clone().count('users.id as count');
   const data = await qb
     .leftJoin('employees', function () {
-      this.on('employees.user_id', '=', 'users.id').andOnNull('employees.deleted_at');
+      this.on('employees.user_id', '=', 'users.id')
+          .andOn(db.raw('"employees"."deleted_at" IS NULL'));
     })
     .select([...SAFE_COLUMNS.map(c => `users.${c}`), 'employees.id as employee_id', 'employees.employee_code'])
     .orderBy('users.full_name')
@@ -65,10 +66,11 @@ async function create(payload, actorId, requestId, ip) {
   }
 
   const password_hash = await bcrypt.hash(payload.password, 12);
+  const { password: _pw, ...insertData } = payload;
 
   return db.transaction(async (trx) => {
     const [user] = await trx('users')
-      .insert({ ...payload, password: undefined, password_hash })
+      .insert({ ...insertData, password_hash })
       .returning(SAFE_COLUMNS);
 
     await audit.log(trx, {

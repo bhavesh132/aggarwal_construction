@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import api from '$lib/api.js';
@@ -15,6 +14,7 @@
   import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import NoteThread from '$lib/components/NoteThread.svelte';
+  import FileUpload from '$lib/components/ui/FileUpload.svelte';
 
   const PAYMENT_MODE_OPTIONS = [
     { value: 'cash', label: 'Cash' },
@@ -56,7 +56,7 @@
     }
   }
 
-  onMount(loadBill);
+  $effect(() => { if (id) loadBill(); });
 
   async function handleApprove() {
     approving = true;
@@ -73,16 +73,20 @@
   }
 
   async function handleMarkPaid() {
+    if (!paidForm.payment_mode) {
+      toast.error('Please select a payment mode');
+      return;
+    }
     paying = true;
     try {
-      const res = await api.post(`/bills/${id}/mark-paid`, {
+      await api.post(`/bills/${id}/mark-paid`, {
         payment_date: paidForm.payment_date,
         payment_mode: paidForm.payment_mode,
         payment_reference: paidForm.payment_reference || null,
         bank_name: paidForm.bank_name || null,
       });
-      bill = res.data;
       paidOpen = false;
+      await loadBill();
       toast.success('Bill marked as paid');
     } catch (err) {
       toast.error(err?.error?.message || 'Failed to mark as paid');
@@ -92,14 +96,22 @@
   }
 
   async function handleDelete() {
-    await api.delete(`/bills/${id}`);
-    toast.success('Bill deleted');
-    goto('/bills');
+    try {
+      await api.delete(`/bills/${id}`);
+      toast.success('Bill deleted');
+      goto('/bills');
+    } catch (err) {
+      toast.error(err?.error?.message || 'Failed to delete bill');
+    }
   }
 
   const canApprove = $derived(bill?.status === 'pending');
   const canMarkPaid = $derived(['pending', 'approved'].includes(bill?.status));
-  const canDelete = $derived(!['paid'].includes(bill?.status));
+  const canDelete = $derived(!!bill);
+
+  function onBillFileUploaded(data) {
+    bill = { ...bill, drive_file_id: data.drive_file_id, drive_view_link: data.drive_view_link };
+  }
 </script>
 
 {#if loading}
@@ -216,6 +228,16 @@
           </Card>
         {/if}
 
+        <!-- Document upload -->
+        <Card title="Document" class="col-span-3">
+          <FileUpload
+            label="Bill Scan"
+            viewLink={bill?.drive_file_id ? `https://drive.google.com/file/d/${bill.drive_file_id}/view` : null}
+            uploadUrl={`/api/v1/bills/${id}/upload`}
+            onuploaded={onBillFileUploaded}
+          />
+        </Card>
+
         <p class="col-span-3 text-xs text-gray-400">
           Created by {bill.created_by_name || '—'} on {formatDate(bill.created_at)} · Updated {formatDate(bill.updated_at)}
         </p>
@@ -256,7 +278,7 @@
   <ConfirmDialog
     bind:open={deleteOpen}
     title="Delete Bill"
-    message="Delete bill {bill.bill_number}? This cannot be undone."
+    message="Delete bill {bill.bill_number}? All related notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete"
     variant="danger"
     onconfirm={handleDelete}

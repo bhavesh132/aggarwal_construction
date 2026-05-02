@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from "svelte";
   import { page } from "$app/stores";
   import { goto } from "$app/navigation";
   import api from "$lib/api.js";
@@ -23,6 +22,8 @@
   import Spinner from "$lib/components/ui/Spinner.svelte";
   import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
   import NoteThread from "$lib/components/NoteThread.svelte";
+  import Modal from "$lib/components/ui/Modal.svelte";
+  import FileUpload from "$lib/components/ui/FileUpload.svelte";
 
   const STATUS_OPTIONS = [
     { value: "draft", label: "Draft" },
@@ -75,8 +76,86 @@
     { id: "work-orders", label: "Work Orders" },
     { id: "bills", label: "Bills" },
     { id: "invoices", label: "Invoices" },
+    { id: "documents", label: "Documents" },
     { id: "notes", label: "Notes" },
   ];
+
+  const DOC_TYPE_OPTIONS = [
+    { value: "nit", label: "NIT" },
+    { value: "tender_document", label: "Tender Document" },
+    { value: "corrigendum", label: "Corrigendum" },
+    { value: "pre_bid_query", label: "Pre-Bid Query" },
+    { value: "addendum", label: "Addendum" },
+    { value: "technical_bid", label: "Technical Bid" },
+    { value: "financial_bid", label: "Financial Bid" },
+    { value: "emd_receipt", label: "EMD Receipt" },
+    { value: "work_order", label: "Work Order" },
+    { value: "agreement", label: "Agreement" },
+    { value: "drawing", label: "Drawing" },
+    { value: "completion_certificate", label: "Completion Certificate" },
+    { value: "other", label: "Other" },
+  ];
+
+  let tenderDocs = $state([]);
+  let docsLoading = $state(false);
+  let uploadDocOpen = $state(false);
+  let uploadDocForm = $state({ document_type: '', document_name: '', notes: '' });
+  let uploadDocFile = $state(null);
+  let uploadDocFileInput = $state(null);
+  let uploadingDoc = $state(false);
+
+  async function loadTenderDocs() {
+    docsLoading = true;
+    try {
+      const r = await api.get(`/tenders/${id}/documents`);
+      tenderDocs = r.data || [];
+    } catch {
+      tenderDocs = [];
+    } finally {
+      docsLoading = false;
+    }
+  }
+
+  async function handleDocUpload() {
+    if (!uploadDocFile) {
+      toast.error('Please select a file');
+      return;
+    }
+    if (!uploadDocForm.document_type) {
+      toast.error('Please select a document type');
+      return;
+    }
+    if (!uploadDocForm.document_name.trim()) {
+      toast.error('Please enter a document name');
+      return;
+    }
+    uploadingDoc = true;
+    try {
+      const formData = new FormData();
+      formData.append('file', uploadDocFile);
+      formData.append('document_type', uploadDocForm.document_type);
+      formData.append('document_name', uploadDocForm.document_name.trim());
+      if (uploadDocForm.notes.trim()) formData.append('notes', uploadDocForm.notes.trim());
+      await api.post(`/tenders/${id}/documents/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success('Document uploaded');
+      uploadDocOpen = false;
+      uploadDocForm = { document_type: '', document_name: '', notes: '' };
+      uploadDocFile = null;
+      await loadTenderDocs();
+    } catch (err) {
+      toast.error(err?.error?.message || 'Failed to upload document');
+    } finally {
+      uploadingDoc = false;
+    }
+  }
+
+  function onDocFileChange(e) {
+    const file = e.target.files?.[0];
+    if (file) uploadDocFile = file;
+    e.target.value = '';
+  }
 
   async function load() {
     loading = true;
@@ -125,6 +204,7 @@
   function switchTab(tab) {
     activeTab = tab;
     if (["work-orders", "bills", "invoices"].includes(tab)) loadTab(tab);
+    if (tab === "documents") loadTenderDocs();
   }
 
   $effect(() => {
@@ -206,9 +286,13 @@
   }
 
   async function handleDelete() {
-    await api.delete(`/tenders/${id}`);
-    toast.success("Tender deleted");
-    goto("/tenders");
+    try {
+      await api.delete(`/tenders/${id}`);
+      toast.success("Tender deleted");
+      goto("/tenders");
+    } catch (err) {
+      toast.error(err?.error?.message || 'Failed to delete tender');
+    }
   }
 </script>
 
@@ -803,6 +887,49 @@
           </div>
         {/if}
       </div>
+    {:else if activeTab === "documents"}
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <p class="text-sm text-gray-500">{tenderDocs.length} document{tenderDocs.length !== 1 ? "s" : ""}</p>
+          <Button onclick={() => { uploadDocOpen = true; }}>+ Upload Document</Button>
+        </div>
+        {#if docsLoading}
+          <div class="flex justify-center py-8"><Spinner /></div>
+        {:else if tenderDocs.length === 0}
+          <p class="text-sm text-gray-400 py-6 text-center">No documents uploaded yet.</p>
+        {:else}
+          <div class="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+            {#each tenderDocs as doc}
+              <div class="flex items-center justify-between px-4 py-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-gray-900 truncate">{doc.document_name}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{doc.document_type?.replace(/_/g, ' ')} · {formatDate(doc.created_at)}</p>
+                  {#if doc.notes}
+                    <p class="text-xs text-gray-500 mt-0.5">{doc.notes}</p>
+                  {/if}
+                </div>
+                <div class="flex items-center gap-3 shrink-0 ml-4">
+                  {#if doc.drive_view_link || doc.drive_file_id}
+                    <a
+                      href={doc.drive_view_link || `https://drive.google.com/file/d/${doc.drive_file_id}/view`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 text-sm text-amber-700 hover:text-amber-800 underline"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                      View
+                    </a>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
     {:else if activeTab === "notes"}
       <div class="max-w-2xl">
         <NoteThread entityType="tender" entityId={id} />
@@ -810,10 +937,80 @@
     {/if}
   </div>
 
+  <!-- Upload Document Modal -->
+  <Modal bind:open={uploadDocOpen} title="Upload Tender Document" size="sm">
+    <div class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 tracking-wide mb-1">Document Type *</label>
+        <select
+          bind:value={uploadDocForm.document_type}
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+        >
+          <option value="" disabled>Select type...</option>
+          {#each DOC_TYPE_OPTIONS as opt}
+            <option value={opt.value}>{opt.label}</option>
+          {/each}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 tracking-wide mb-1">Document Name *</label>
+        <input
+          type="text"
+          bind:value={uploadDocForm.document_name}
+          placeholder="e.g. NIT 2024-01"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+        />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 tracking-wide mb-1">Notes (optional)</label>
+        <textarea
+          bind:value={uploadDocForm.notes}
+          rows="2"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"
+        ></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 tracking-wide mb-2">File *</label>
+        <div
+          class="border-2 border-dashed border-gray-200 rounded-lg p-4 text-center hover:border-amber-400 transition-colors cursor-pointer"
+          onclick={() => uploadDocFileInput?.click()}
+          ondragover={(e) => e.preventDefault()}
+          ondrop={(e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) uploadDocFile = f; }}
+          role="button"
+          tabindex="0"
+          onkeydown={(e) => e.key === 'Enter' && uploadDocFileInput?.click()}
+        >
+          {#if uploadDocFile}
+            <p class="text-sm text-amber-700 font-medium">{uploadDocFile.name}</p>
+            <p class="text-xs text-gray-400 mt-0.5">{(uploadDocFile.size / 1024 / 1024).toFixed(2)} MB</p>
+          {:else}
+            <svg class="w-6 h-6 text-gray-300 mx-auto mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <p class="text-xs text-gray-500">Click or drag to choose file</p>
+            <p class="text-[10px] text-gray-400 mt-0.5">PDF, images, Word, Excel · max 20 MB</p>
+          {/if}
+        </div>
+        <input
+          bind:this={uploadDocFileInput}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+          class="hidden"
+          onchange={onDocFileChange}
+        />
+      </div>
+    </div>
+    {#snippet footer()}
+      <Button variant="secondary" onclick={() => { uploadDocOpen = false; uploadDocFile = null; uploadDocForm = { document_type: '', document_name: '', notes: '' }; }}>Cancel</Button>
+      <Button loading={uploadingDoc} onclick={handleDocUpload}>Upload</Button>
+    {/snippet}
+  </Modal>
+
   <ConfirmDialog
     bind:open={confirmDelete}
     title="Delete Tender"
-    message="Are you sure you want to delete this tender? This action cannot be undone."
+    message="Delete this tender? All related work orders, bills, invoices, documents, and notes will also be permanently removed. This cannot be undone."
     confirmLabel="Delete Tender"
     variant="danger"
     onconfirm={handleDelete}

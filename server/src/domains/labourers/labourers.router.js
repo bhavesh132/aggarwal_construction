@@ -5,6 +5,7 @@ const validate = require('../../middleware/validate');
 const { requireRole } = require('../../middleware/rbac');
 const schema = require('./labourers.schema');
 const service = require('./labourers.service');
+const upload = require('../../middleware/upload');
 
 const router = express.Router();
 
@@ -40,6 +41,15 @@ router.delete('/:id', requireRole('admin'), async (req, res, next) => {
   try {
     await service.remove(req.params.id, req.user.id, req.id, req.ip);
     res.json({ success: true, data: { message: 'Labourer deleted' } });
+  } catch (err) { next(err); }
+});
+
+// POST /api/v1/labourers/:id/upload?doc_type=photo|aadhar
+router.post('/:id/upload', requireRole('admin', 'manager'), upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return next(require('../../utils/errors').badRequest('No file uploaded'));
+    const data = await service.attachFile(req.params.id, req.file, req.query.doc_type, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
   } catch (err) { next(err); }
 });
 

@@ -10,7 +10,11 @@ const create = Joi.object({
   tender_id: Joi.string().uuid().allow(null),
   work_order_id: Joi.string().uuid().allow(null),
   vendor_id: Joi.string().uuid().allow(null),
-  vendor_name: Joi.string().max(500).required(),
+  vendor_name: Joi.string().max(500).when('vendor_id', {
+    is: Joi.string().uuid().exist(),
+    then: Joi.string().max(500).allow('', null).optional(),
+    otherwise: Joi.string().max(500).required(),
+  }),
   vendor_gstin: Joi.string().max(15).allow('', null),
   vendor_pan: Joi.string().max(10).allow('', null),
   vendor_invoice_number: Joi.string().max(100).allow('', null),

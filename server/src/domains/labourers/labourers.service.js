@@ -3,17 +3,25 @@
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
 const numberGen = require('../../services/numberGen');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
 const { parsePagination, paginationMeta } = require('../../utils/paginate');
-const { notFound } = require('../../utils/errors');
+const { notFound, badRequest } = require('../../utils/errors');
 
 const COLUMNS = [
   'id', 'labourer_code', 'full_name', 'phone', 'alternate_phone', 'skill_type', 'daily_rate',
   'contractor_id', 'hourly_rate', 'ot_multiplier', 'date_of_birth', 'gender', 'blood_group', 'aadhar_number',
   'curr_address_line1', 'curr_address_line2', 'curr_address_city', 'curr_address_state', 'curr_address_pincode',
   'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relation',
+  'photo_drive_file_id', 'aadhar_drive_file_id',
   'is_active', 'created_at', 'updated_at',
 ];
+
+const DOC_TYPE_FIELDS = {
+  photo: 'photo_drive_file_id',
+  aadhar: 'aadhar_drive_file_id',
+};
 
 async function list(query) {
   const { page, limit, offset } = parsePagination(query);
@@ -88,6 +96,11 @@ async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
 
   return db.transaction(async (trx) => {
+    await trx('notes')
+      .where({ entity_type: 'labourer', entity_id: id })
+      .whereNull('deleted_at')
+      .update({ deleted_at: trx.fn.now(), updated_at: trx.fn.now() });
+
     await softDelete(trx, 'labourers', id);
 
     await audit.log(trx, {
@@ -102,4 +115,33 @@ async function remove(id, actorId, requestId, ip) {
   });
 }
 
-module.exports = { list, getById, create, update, remove };
+async function attachFile(id, file, docType, actorId, requestId, ip) {
+  const fieldName = DOC_TYPE_FIELDS[docType];
+  if (!fieldName) throw badRequest(`Invalid doc_type. Allowed: ${Object.keys(DOC_TYPE_FIELDS).join(', ')}`);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  const existing = await getById(id);
+  if (existing[fieldName]) await storage.deleteFile(existing[fieldName]);
+
+  const key = storage.buildKey(`labourers/${id}`, `${docType}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('labourers')
+      .where({ id })
+      .update({ [fieldName]: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'labourers', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { [fieldName]: existing[fieldName] },
+      new_values: { [fieldName]: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, attachFile };

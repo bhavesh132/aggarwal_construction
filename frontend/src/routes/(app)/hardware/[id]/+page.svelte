@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { page as pageStore } from '$app/stores';
   import { goto } from '$app/navigation';
   import api from '$lib/api.js';
@@ -9,6 +8,7 @@
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Pagination from '$lib/components/ui/Pagination.svelte';
+  import FileUpload from '$lib/components/ui/FileUpload.svelte';
 
   const id = $derived($pageStore.params.id);
 
@@ -78,9 +78,11 @@
     }
   }
 
-  onMount(() => {
-    loadTool();
-    loadHistory();
+  $effect(() => {
+    if (id) {
+      loadTool();
+      loadHistory();
+    }
   });
 
   function onHistPageChange(p) { histPage = p; loadHistory(); }
@@ -102,6 +104,10 @@
     } finally {
       actionSubmitting = false;
     }
+  }
+
+  function onHardwareFileUploaded(data) {
+    tool = { ...tool, photo_drive_file_id: data.photo_drive_file_id || data.drive_file_id };
   }
 
   async function submitReturn() {
@@ -276,6 +282,19 @@
         </div>
 
         <div class="border-t border-gray-100 pt-6">
+          <h3 class="text-sm font-semibold text-gray-700 mb-4">Photo</h3>
+          <div class="max-w-xs">
+            <FileUpload
+              label="Equipment Photo"
+              viewLink={tool?.photo_drive_file_id ? `https://drive.google.com/file/d/${tool.photo_drive_file_id}/view` : null}
+              uploadUrl={`/api/v1/hardware/${id}/upload`}
+              accept=".jpg,.jpeg,.png,.webp"
+              onuploaded={onHardwareFileUploaded}
+            />
+          </div>
+        </div>
+
+        <div class="border-t border-gray-100 pt-6">
           <h3 class="text-sm font-semibold text-gray-700 mb-4">Service</h3>
           <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
             {#if tool.last_service_date}
@@ -371,8 +390,7 @@
     {/if}
   </div>
 
-  {#if showAssignModal}
-    <Modal title="Assign Tool" onclose={() => showAssignModal = false}>
+  <Modal bind:open={showAssignModal} title="Assign Tool">
       <form onsubmit={(e) => { e.preventDefault(); submitAssign(); }} class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Assign To</label>
@@ -387,8 +405,9 @@
           <label class="block text-sm font-medium text-gray-700 mb-1">
             {assignForm.entity_type === 'work_order' ? 'Work Order ID' : 'Person ID'} *
           </label>
-          <input type="text" bind:value={assignForm.entity_id} required placeholder="UUID"
+          <input type="text" bind:value={assignForm.entity_id} placeholder="Enter UUID (e.g. from the Work Order detail page)"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <p class="mt-1 text-xs text-gray-400">Copy the ID from the corresponding record's URL or detail page.</p>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
@@ -407,10 +426,8 @@
         </div>
       </form>
     </Modal>
-  {/if}
 
-  {#if showReturnModal}
-    <Modal title="Return Tool" onclose={() => showReturnModal = false}>
+  <Modal bind:open={showReturnModal} title="Return Tool">
       <form onsubmit={(e) => { e.preventDefault(); submitReturn(); }} class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Return Condition *</label>
@@ -440,5 +457,4 @@
         </div>
       </form>
     </Modal>
-  {/if}
 {/if}

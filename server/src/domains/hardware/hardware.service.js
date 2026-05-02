@@ -2,6 +2,8 @@
 
 const db = require('../../config/db');
 const audit = require('../../services/auditLog');
+const storage = require('../../services/r2');
+const env = require('../../config/env');
 const { withActive, softDelete, stripUndefined } = require('../../utils/dbHelpers');
 const { parsePagination, paginationMeta } = require('../../utils/paginate');
 const { notFound, badRequest } = require('../../utils/errors');
@@ -186,4 +188,31 @@ async function getHistory(id, query) {
   return paginationMeta(parseInt(count), page, limit, data);
 }
 
-module.exports = { list, getById, create, update, remove, assign, returnTool, getHistory };
+async function attachFile(id, file, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!env.r2.bucket) throw badRequest('R2 storage not configured');
+
+  if (existing.photo_drive_file_id) await storage.deleteFile(existing.photo_drive_file_id);
+
+  const key = storage.buildKey('hardware', `${id}_${file.originalname}`);
+  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('hardware_tools')
+      .where({ id })
+      .update({ photo_drive_file_id: url || key, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'hardware_tools', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { photo_drive_file_id: existing.photo_drive_file_id },
+      new_values: { photo_drive_file_id: url || key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, assign, returnTool, getHistory, attachFile };
