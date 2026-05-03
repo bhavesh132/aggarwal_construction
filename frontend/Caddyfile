@@ -1,0 +1,16 @@
+:80 {
+    # Serve static frontend files
+    root * /usr/share/caddy
+    
+    # 1. Handle API requests FIRST
+    # We use 'handle' instead of 'handle_path' to be safer with prefixes
+    handle /api/* {
+        reverse_proxy server:3000
+    }
+
+    # 2. Handle everything else as static files
+    handle {
+        file_server
+        try_files {path} /index.html
+    }
+}
