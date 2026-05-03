@@ -125,17 +125,21 @@
 
   const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
+  const EMP_DOC_FIELDS = {
+    photo: 'photo_drive_file_id',
+    aadhar: 'aadhar_drive_file_id',
+    pan: 'pan_drive_file_id',
+    appointment_letter: 'appointment_letter_drive_file_id',
+  };
+
   function onEmpDocUploaded(docType, data) {
-    const fieldMap = {
-      photo: 'photo_drive_file_id',
-      aadhar: 'aadhar_drive_file_id',
-      pan: 'pan_drive_file_id',
-      appointment_letter: 'appointment_letter_drive_file_id',
-    };
-    const field = fieldMap[docType];
-    if (field && data) {
-      employee = { ...employee, [field]: data[field] || data.drive_file_id };
-    }
+    const field = EMP_DOC_FIELDS[docType];
+    if (field && data) employee = { ...employee, [field]: data[field] };
+  }
+
+  function onEmpDocDeleted(docType) {
+    const field = EMP_DOC_FIELDS[docType];
+    if (field) employee = { ...employee, [field]: null };
   }
 </script>
 
@@ -321,28 +325,36 @@
             <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
               <FileUpload
                 label="Photo"
-                viewLink={employee?.photo_drive_file_id ? `https://drive.google.com/file/d/${employee.photo_drive_file_id}/view` : null}
+                fileKey={employee?.photo_drive_file_id}
                 uploadUrl={`/api/v1/employees/${id}/upload?doc_type=photo`}
                 accept=".jpg,.jpeg,.png,.webp"
+                deleteUrl={employee?.photo_drive_file_id ? `/api/v1/employees/${id}/file?doc_type=photo` : null}
                 onuploaded={(data) => onEmpDocUploaded('photo', data)}
+                ondeleted={() => onEmpDocDeleted('photo')}
               />
               <FileUpload
                 label="Aadhar Card"
-                viewLink={employee?.aadhar_drive_file_id ? `https://drive.google.com/file/d/${employee.aadhar_drive_file_id}/view` : null}
+                fileKey={employee?.aadhar_drive_file_id}
                 uploadUrl={`/api/v1/employees/${id}/upload?doc_type=aadhar`}
+                deleteUrl={employee?.aadhar_drive_file_id ? `/api/v1/employees/${id}/file?doc_type=aadhar` : null}
                 onuploaded={(data) => onEmpDocUploaded('aadhar', data)}
+                ondeleted={() => onEmpDocDeleted('aadhar')}
               />
               <FileUpload
                 label="PAN Card"
-                viewLink={employee?.pan_drive_file_id ? `https://drive.google.com/file/d/${employee.pan_drive_file_id}/view` : null}
+                fileKey={employee?.pan_drive_file_id}
                 uploadUrl={`/api/v1/employees/${id}/upload?doc_type=pan`}
+                deleteUrl={employee?.pan_drive_file_id ? `/api/v1/employees/${id}/file?doc_type=pan` : null}
                 onuploaded={(data) => onEmpDocUploaded('pan', data)}
+                ondeleted={() => onEmpDocDeleted('pan')}
               />
               <FileUpload
                 label="Appointment Letter"
-                viewLink={employee?.appointment_letter_drive_file_id ? `https://drive.google.com/file/d/${employee.appointment_letter_drive_file_id}/view` : null}
+                fileKey={employee?.appointment_letter_drive_file_id}
                 uploadUrl={`/api/v1/employees/${id}/upload?doc_type=appointment_letter`}
+                deleteUrl={employee?.appointment_letter_drive_file_id ? `/api/v1/employees/${id}/file?doc_type=appointment_letter` : null}
                 onuploaded={(data) => onEmpDocUploaded('appointment_letter', data)}
+                ondeleted={() => onEmpDocDeleted('appointment_letter')}
               />
             </div>
           </Card>

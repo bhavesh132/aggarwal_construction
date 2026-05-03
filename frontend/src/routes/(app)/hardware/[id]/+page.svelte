@@ -107,7 +107,11 @@
   }
 
   function onHardwareFileUploaded(data) {
-    tool = { ...tool, photo_drive_file_id: data.photo_drive_file_id || data.drive_file_id };
+    tool = { ...tool, photo_drive_file_id: data.photo_drive_file_id };
+  }
+
+  function onHardwareFileDeleted() {
+    tool = { ...tool, photo_drive_file_id: null };
   }
 
   async function submitReturn() {
@@ -286,10 +290,12 @@
           <div class="max-w-xs">
             <FileUpload
               label="Equipment Photo"
-              viewLink={tool?.photo_drive_file_id ? `https://drive.google.com/file/d/${tool.photo_drive_file_id}/view` : null}
+              fileKey={tool?.photo_drive_file_id}
               uploadUrl={`/api/v1/hardware/${id}/upload`}
               accept=".jpg,.jpeg,.png,.webp"
+              deleteUrl={tool?.photo_drive_file_id ? `/api/v1/hardware/${id}/file` : null}
               onuploaded={onHardwareFileUploaded}
+              ondeleted={onHardwareFileDeleted}
             />
           </div>
         </div>

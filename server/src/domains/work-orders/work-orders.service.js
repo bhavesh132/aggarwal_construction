@@ -143,19 +143,19 @@ async function attachFile(id, file, actorId, requestId, ip) {
   if (existing.wo_drive_file_id) await storage.deleteFile(existing.wo_drive_file_id);
 
   const key = storage.buildKey('work-orders', `${existing.wo_number}_${file.originalname}`);
-  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+  await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
 
   return db.transaction(async (trx) => {
     const [updated] = await trx('work_orders')
       .where({ id })
-      .update({ wo_drive_file_id: url || key, updated_at: trx.fn.now() })
+      .update({ wo_drive_file_id: key, updated_at: trx.fn.now() })
       .returning('*');
 
     await audit.log(trx, {
       table_name: 'work_orders', record_id: id, action: 'UPDATE',
       changed_by: actorId,
       old_values: { wo_drive_file_id: existing.wo_drive_file_id },
-      new_values: { wo_drive_file_id: url || key },
+      new_values: { wo_drive_file_id: key },
       request_id: requestId, ip_address: ip,
     });
 
@@ -163,4 +163,28 @@ async function attachFile(id, file, actorId, requestId, ip) {
   });
 }
 
-module.exports = { list, getById, create, update, remove, getSummary, attachFile };
+async function detachFile(id, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!existing.wo_drive_file_id) throw badRequest('No file attached');
+
+  await storage.deleteFile(existing.wo_drive_file_id);
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('work_orders')
+      .where({ id })
+      .update({ wo_drive_file_id: null, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'work_orders', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { wo_drive_file_id: existing.wo_drive_file_id },
+      new_values: { wo_drive_file_id: null },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, getSummary, attachFile, detachFile };

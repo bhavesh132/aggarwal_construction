@@ -103,7 +103,11 @@
   const canDelete = $derived(!!invoice);
 
   function onInvoiceFileUploaded(data) {
-    invoice = { ...invoice, drive_file_id: data.drive_file_id, drive_view_link: data.drive_view_link };
+    invoice = { ...invoice, drive_file_id: data.drive_file_id };
+  }
+
+  function onInvoiceFileDeleted() {
+    invoice = { ...invoice, drive_file_id: null };
   }
 </script>
 
@@ -244,9 +248,11 @@
         <Card title="Document" class="col-span-3">
           <FileUpload
             label="Invoice Document"
-            viewLink={invoice?.drive_file_id ? `https://drive.google.com/file/d/${invoice.drive_file_id}/view` : null}
+            fileKey={invoice?.drive_file_id}
             uploadUrl={`/api/v1/invoices/${id}/upload`}
+            deleteUrl={invoice?.drive_file_id ? `/api/v1/invoices/${id}/file` : null}
             onuploaded={onInvoiceFileUploaded}
+            ondeleted={onInvoiceFileDeleted}
           />
         </Card>
 

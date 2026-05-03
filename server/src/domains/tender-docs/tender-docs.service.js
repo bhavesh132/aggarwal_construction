@@ -51,6 +51,8 @@ async function update(id, payload, actorId, requestId, ip) {
 async function remove(id, actorId, requestId, ip) {
   const existing = await getById(id);
 
+  if (existing.drive_file_id) await storage.deleteFile(existing.drive_file_id);
+
   await db('tender_documents').where({ id }).delete();
 
   await audit.log(db, {
@@ -75,7 +77,7 @@ async function uploadDocument(tenderId, file, body, actorId, requestId, ip) {
       document_type: body.document_type,
       document_name: body.document_name,
       drive_file_id: key,
-      drive_view_link: url,
+      drive_view_link: null,
       file_size_bytes: size,
       notes: body.notes || null,
       uploaded_by: actorId,

@@ -110,7 +110,11 @@
   const canDelete = $derived(!!bill);
 
   function onBillFileUploaded(data) {
-    bill = { ...bill, drive_file_id: data.drive_file_id, drive_view_link: data.drive_view_link };
+    bill = { ...bill, drive_file_id: data.drive_file_id };
+  }
+
+  function onBillFileDeleted() {
+    bill = { ...bill, drive_file_id: null };
   }
 </script>
 
@@ -232,9 +236,11 @@
         <Card title="Document" class="col-span-3">
           <FileUpload
             label="Bill Scan"
-            viewLink={bill?.drive_file_id ? `https://drive.google.com/file/d/${bill.drive_file_id}/view` : null}
+            fileKey={bill?.drive_file_id}
             uploadUrl={`/api/v1/bills/${id}/upload`}
+            deleteUrl={bill?.drive_file_id ? `/api/v1/bills/${id}/file` : null}
             onuploaded={onBillFileUploaded}
+            ondeleted={onBillFileDeleted}
           />
         </Card>
 

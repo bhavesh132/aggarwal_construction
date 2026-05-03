@@ -32,7 +32,8 @@
       "Bash(grep -n 'onMount\\\\|$effect\\\\|load\\(\\)' '/home/firmhaven/Dev/aggarwal-constructions/frontend/src/routes/\\(app\\)/tenders/[id]/+page.svelte')",
       "Bash(grep -n 'canMarkPaid\\\\|canApprove\\\\|canDelete\\\\|derived\\\\|$derived' '/home/firmhaven/Dev/aggarwal-constructions/frontend/src/routes/\\(app\\)/bills/[id]/+page.svelte')",
       "Bash(git -C /home/firmhaven/Dev/aggarwal-constructions diff --stat HEAD)",
-      "Bash(git -C /home/firmhaven/Dev/aggarwal-constructions diff HEAD -- server/src/domains/users/users.service.js)"
+      "Bash(git -C /home/firmhaven/Dev/aggarwal-constructions diff HEAD -- server/src/domains/users/users.service.js)",
+      "Bash(node_modules/.bin/vite build *)"
     ]
   },
   "enableAllProjectMcpServers": true,

@@ -36,6 +36,14 @@ router.post('/profile/upload', requireRole('admin'), upload.single('file'), asyn
   } catch (err) { next(err); }
 });
 
+// DELETE /api/v1/company/profile/file?doc_type=logo|seal
+router.delete('/profile/file', requireRole('admin'), async (req, res, next) => {
+  try {
+    const data = await service.detachProfileFile(req.query.doc_type, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
 // ── Contractor Registrations ──────────────────────────────────
 
 // GET /api/v1/company/registrations

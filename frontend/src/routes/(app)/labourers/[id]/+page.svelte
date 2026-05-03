@@ -125,15 +125,19 @@
 
   const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
+  const LAB_DOC_FIELDS = {
+    photo: 'photo_drive_file_id',
+    aadhar: 'aadhar_drive_file_id',
+  };
+
   function onLabourerDocUploaded(docType, data) {
-    const fieldMap = {
-      photo: 'photo_drive_file_id',
-      aadhar: 'aadhar_drive_file_id',
-    };
-    const field = fieldMap[docType];
-    if (field && data) {
-      labourer = { ...labourer, [field]: data[field] || data.drive_file_id };
-    }
+    const field = LAB_DOC_FIELDS[docType];
+    if (field && data) labourer = { ...labourer, [field]: data[field] };
+  }
+
+  function onLabourerDocDeleted(docType) {
+    const field = LAB_DOC_FIELDS[docType];
+    if (field) labourer = { ...labourer, [field]: null };
   }
 </script>
 
@@ -280,16 +284,20 @@
             <div class="grid grid-cols-2 gap-6 max-w-md">
               <FileUpload
                 label="Photo"
-                viewLink={labourer?.photo_drive_file_id ? `https://drive.google.com/file/d/${labourer.photo_drive_file_id}/view` : null}
+                fileKey={labourer?.photo_drive_file_id}
                 uploadUrl={`/api/v1/labourers/${id}/upload?doc_type=photo`}
                 accept=".jpg,.jpeg,.png,.webp"
+                deleteUrl={labourer?.photo_drive_file_id ? `/api/v1/labourers/${id}/file?doc_type=photo` : null}
                 onuploaded={(data) => onLabourerDocUploaded('photo', data)}
+                ondeleted={() => onLabourerDocDeleted('photo')}
               />
               <FileUpload
                 label="Aadhar Card"
-                viewLink={labourer?.aadhar_drive_file_id ? `https://drive.google.com/file/d/${labourer.aadhar_drive_file_id}/view` : null}
+                fileKey={labourer?.aadhar_drive_file_id}
                 uploadUrl={`/api/v1/labourers/${id}/upload?doc_type=aadhar`}
+                deleteUrl={labourer?.aadhar_drive_file_id ? `/api/v1/labourers/${id}/file?doc_type=aadhar` : null}
                 onuploaded={(data) => onLabourerDocUploaded('aadhar', data)}
+                ondeleted={() => onLabourerDocDeleted('aadhar')}
               />
             </div>
           </Card>

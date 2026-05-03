@@ -53,4 +53,12 @@ router.post('/:id/upload', requireRole('admin', 'manager'), upload.single('file'
   } catch (err) { next(err); }
 });
 
+// DELETE /api/v1/employees/:id/file?doc_type=photo|aadhar|pan|appointment_letter
+router.delete('/:id/file', requireRole('admin', 'manager'), async (req, res, next) => {
+  try {
+    const data = await service.detachFile(req.params.id, req.query.doc_type, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

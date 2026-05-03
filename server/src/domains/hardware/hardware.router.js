@@ -74,6 +74,14 @@ router.post('/:id/upload', requireRole('admin', 'manager', 'engineer'), upload.s
   } catch (err) { next(err); }
 });
 
+// DELETE /api/v1/hardware/:id/file
+router.delete('/:id/file', requireRole('admin', 'manager', 'engineer'), async (req, res, next) => {
+  try {
+    const data = await service.detachFile(req.params.id, req.user.id, req.id, req.ip);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
 // DELETE /api/v1/hardware/:id
 router.delete('/:id', requireRole('admin'), async (req, res, next) => {
   try {

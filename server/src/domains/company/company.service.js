@@ -136,19 +136,46 @@ async function attachProfileFile(file, docType, actorId, requestId, ip) {
   if (existing[fieldName]) await storage.deleteFile(existing[fieldName]);
 
   const key = storage.buildKey('company', `${docType}_${file.originalname}`);
-  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+  await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
 
   return db.transaction(async (trx) => {
     const [updated] = await trx('company_profile')
       .where({ id: existing.id })
-      .update({ [fieldName]: url || key, updated_at: trx.fn.now() })
+      .update({ [fieldName]: key, updated_at: trx.fn.now() })
       .returning('*');
 
     await audit.log(trx, {
       table_name: 'company_profile', record_id: existing.id, action: 'UPDATE',
       changed_by: actorId,
       old_values: { [fieldName]: existing[fieldName] },
-      new_values: { [fieldName]: url || key },
+      new_values: { [fieldName]: key },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+async function detachProfileFile(docType, actorId, requestId, ip) {
+  const fieldName = COMPANY_DOC_FIELDS[docType];
+  if (!fieldName) throw badRequest(`Invalid doc_type. Allowed: ${Object.keys(COMPANY_DOC_FIELDS).join(', ')}`);
+
+  const existing = await getProfile();
+  if (!existing[fieldName]) throw badRequest('No file attached for this doc_type');
+
+  await storage.deleteFile(existing[fieldName]);
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('company_profile')
+      .where({ id: existing.id })
+      .update({ [fieldName]: null, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'company_profile', record_id: existing.id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { [fieldName]: existing[fieldName] },
+      new_values: { [fieldName]: null },
       request_id: requestId, ip_address: ip,
     });
 
@@ -157,7 +184,7 @@ async function attachProfileFile(file, docType, actorId, requestId, ip) {
 }
 
 module.exports = {
-  getProfile, updateProfile, attachProfileFile,
+  getProfile, updateProfile, attachProfileFile, detachProfileFile,
   listRegistrations, getRegistration, createRegistration,
   updateRegistration, deleteRegistration, getExpiringRegistrations,
 };

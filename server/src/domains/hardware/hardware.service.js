@@ -195,19 +195,19 @@ async function attachFile(id, file, actorId, requestId, ip) {
   if (existing.photo_drive_file_id) await storage.deleteFile(existing.photo_drive_file_id);
 
   const key = storage.buildKey('hardware', `${id}_${file.originalname}`);
-  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+  await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
 
   return db.transaction(async (trx) => {
     const [updated] = await trx('hardware_tools')
       .where({ id })
-      .update({ photo_drive_file_id: url || key, updated_at: trx.fn.now() })
+      .update({ photo_drive_file_id: key, updated_at: trx.fn.now() })
       .returning('*');
 
     await audit.log(trx, {
       table_name: 'hardware_tools', record_id: id, action: 'UPDATE',
       changed_by: actorId,
       old_values: { photo_drive_file_id: existing.photo_drive_file_id },
-      new_values: { photo_drive_file_id: url || key },
+      new_values: { photo_drive_file_id: key },
       request_id: requestId, ip_address: ip,
     });
 
@@ -215,4 +215,28 @@ async function attachFile(id, file, actorId, requestId, ip) {
   });
 }
 
-module.exports = { list, getById, create, update, remove, assign, returnTool, getHistory, attachFile };
+async function detachFile(id, actorId, requestId, ip) {
+  const existing = await getById(id);
+  if (!existing.photo_drive_file_id) throw badRequest('No file attached');
+
+  await storage.deleteFile(existing.photo_drive_file_id);
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('hardware_tools')
+      .where({ id })
+      .update({ photo_drive_file_id: null, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'hardware_tools', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { photo_drive_file_id: existing.photo_drive_file_id },
+      new_values: { photo_drive_file_id: null },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, assign, returnTool, getHistory, attachFile, detachFile };

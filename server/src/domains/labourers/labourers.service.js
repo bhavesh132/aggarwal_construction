@@ -124,19 +124,19 @@ async function attachFile(id, file, docType, actorId, requestId, ip) {
   if (existing[fieldName]) await storage.deleteFile(existing[fieldName]);
 
   const key = storage.buildKey(`labourers/${id}`, `${docType}_${file.originalname}`);
-  const { url } = await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
+  await storage.uploadFile({ key, mimeType: file.mimetype, buffer: file.buffer });
 
   return db.transaction(async (trx) => {
     const [updated] = await trx('labourers')
       .where({ id })
-      .update({ [fieldName]: url || key, updated_at: trx.fn.now() })
+      .update({ [fieldName]: key, updated_at: trx.fn.now() })
       .returning('*');
 
     await audit.log(trx, {
       table_name: 'labourers', record_id: id, action: 'UPDATE',
       changed_by: actorId,
       old_values: { [fieldName]: existing[fieldName] },
-      new_values: { [fieldName]: url || key },
+      new_values: { [fieldName]: key },
       request_id: requestId, ip_address: ip,
     });
 
@@ -144,4 +144,31 @@ async function attachFile(id, file, docType, actorId, requestId, ip) {
   });
 }
 
-module.exports = { list, getById, create, update, remove, attachFile };
+async function detachFile(id, docType, actorId, requestId, ip) {
+  const fieldName = DOC_TYPE_FIELDS[docType];
+  if (!fieldName) throw badRequest(`Invalid doc_type. Allowed: ${Object.keys(DOC_TYPE_FIELDS).join(', ')}`);
+
+  const existing = await getById(id);
+  if (!existing[fieldName]) throw badRequest('No file attached for this doc_type');
+
+  await storage.deleteFile(existing[fieldName]);
+
+  return db.transaction(async (trx) => {
+    const [updated] = await trx('labourers')
+      .where({ id })
+      .update({ [fieldName]: null, updated_at: trx.fn.now() })
+      .returning('*');
+
+    await audit.log(trx, {
+      table_name: 'labourers', record_id: id, action: 'UPDATE',
+      changed_by: actorId,
+      old_values: { [fieldName]: existing[fieldName] },
+      new_values: { [fieldName]: null },
+      request_id: requestId, ip_address: ip,
+    });
+
+    return updated;
+  });
+}
+
+module.exports = { list, getById, create, update, remove, attachFile, detachFile };

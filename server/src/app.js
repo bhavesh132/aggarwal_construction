@@ -31,6 +31,7 @@ const attendanceRouter = require('./domains/attendance/attendance.router');
 const insightsRouter = require('./domains/insights/insights.router');
 const stockRouter = require('./domains/stock/stock.router');
 const hardwareRouter = require('./domains/hardware/hardware.router');
+const filesRouter = require('./domains/files/files.router');
 
 const app = express();
 
@@ -73,6 +74,7 @@ app.use('/api/v1/attendance', attendanceRouter);
 app.use('/api/v1/insights', insightsRouter);
 app.use('/api/v1/stock', stockRouter);
 app.use('/api/v1/hardware', hardwareRouter);
+app.use('/api/v1/files', filesRouter);
 
 // ── 404 handler ───────────────────────────────────────────────
 app.use((_req, res) => {

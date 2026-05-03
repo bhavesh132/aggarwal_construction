@@ -136,7 +136,11 @@
   }
 
   function onWoFileUploaded(data) {
-    wo = { ...wo, wo_drive_file_id: data.wo_drive_file_id, drive_file_id: data.drive_file_id };
+    wo = { ...wo, wo_drive_file_id: data.wo_drive_file_id };
+  }
+
+  function onWoFileDeleted() {
+    wo = { ...wo, wo_drive_file_id: null };
   }
 </script>
 
@@ -291,9 +295,11 @@
           <Card title="Document" class="col-span-3">
             <FileUpload
               label="Work Order Document"
-              viewLink={wo?.wo_drive_file_id ? `https://drive.google.com/file/d/${wo.wo_drive_file_id}/view` : (wo?.drive_file_id ? `https://drive.google.com/file/d/${wo.drive_file_id}/view` : null)}
+              fileKey={wo?.wo_drive_file_id}
               uploadUrl={`/api/v1/work-orders/${id}/upload`}
+              deleteUrl={wo?.wo_drive_file_id ? `/api/v1/work-orders/${id}/file` : null}
               onuploaded={onWoFileUploaded}
+              ondeleted={onWoFileDeleted}
             />
           </Card>
 

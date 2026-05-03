@@ -1,6 +1,7 @@
 'use strict';
 
-const { S3Client, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl: presign } = require('@aws-sdk/s3-request-presigner');
 const env = require('../config/env');
 const logger = require('../config/logger');
 
@@ -89,4 +90,23 @@ async function deleteFile(urlOrKey) {
   }
 }
 
-module.exports = { uploadFile, deleteFile, buildKey };
+/**
+ * Generate a short-lived presigned download URL for an R2 object.
+ * The Content-Disposition: attachment header forces a file download.
+ * @param {string} keyOrUrl  R2 key or full public URL
+ * @param {number} expiresIn  Seconds until expiry (default 5 min)
+ * @returns {Promise<string>}
+ */
+async function getSignedDownloadUrl(keyOrUrl, expiresIn = 300) {
+  if (!keyOrUrl) throw new Error('No key provided');
+  const key = urlToKey(keyOrUrl);
+  const client = getClient();
+  const cmd = new GetObjectCommand({
+    Bucket: env.r2.bucket,
+    Key: key,
+    ResponseContentDisposition: 'attachment',
+  });
+  return presign(client, cmd, { expiresIn });
+}
+
+module.exports = { uploadFile, deleteFile, buildKey, getSignedDownloadUrl };
